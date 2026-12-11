@@ -9,7 +9,7 @@
     b.outerHTML = '<span style="color:#999">已撤销</span>';
   });
   window.AI_APP = {
-    app: 'jizhang', title: '记账助手', bottom: 84,
+    app: 'jizhang', title: '记账助手', top: 12,
     placeholder: '一句话记账：午饭35，打车22，昨天工资8000',
     chips: [
       { label: '这个月钱花哪了', q: '这个月的钱主要花在哪？和上个月比怎么样？' },
