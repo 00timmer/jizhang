@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>极简记账</title>
+<style>
+/* ============================================================
+   Reset & Base
+   ============================================================ */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+:root {
+  --bg: #F5F5F5;
+  --card: #FFFFFF;
+  --text-primary: #1A1A1A;
+  --text-secondary: #999999;
+  --accent: #4A90D9;
+  --income: #4CAF50;
+  --expense: #FF5252;
+  --warning: #FF9800;
+  --border: #EEEEEE;
+  --fab: #4A90D9;
+  --nav-height: 56px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, "SF Pro", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hide scrollbars */
+::-webkit-scrollbar { display: none; }
+* { scrollbar-width: none; }
+
+/* App wrapper — center on desktop */
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* ============================================================
+   Views — each is full-screen, only .active is visible
+   ============================================================ */
+.view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nav-height) + var(--safe-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.view.active {
+  display: block;
+  opacity: 1;
+}
+
+/* ============================================================
+   Bottom Navigation
+   ============================================================ */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  height: calc(var(--nav-height) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 100;
+}
+
+.nav-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--nav-height);
+  background: none;
+  border: none;
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.2s;
+  min-height: 44px;
+}
+.nav-tab .nav-icon {
+  font-size: 22px;
+  margin-bottom: 2px;
+}
+.nav-tab.active {
+  color: var(--accent);
+}
+
+/* FAB */
+.fab-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.fab {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--fab);
+  color: #fff;
+  border: none;
+  font-size: 28px;
+  font-weight: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: absolute;
+  top: -28px;
+  box-shadow: 0 4px 12px rgba(74, 144, 217, 0.4);
+  transition: transform 0.2s, box-shadow 0.2s;
+  z-index: 101;
+}
+.fab:active {
+  transform: scale(0.92);
+  box-shadow: 0 2px 8px rgba(74, 144, 217, 0.3);
+}
+
+/* ============================================================
+   RECORD VIEW
+   ============================================================ */
+#view-record {
+  display: none;
+  bottom: 0;
+  padding-bottom: 0;
+}
+#view-record.active {
+  display: flex;
+  flex-direction: column;
+}
+
+.record-header {
+  text-align: center;
+  padding: 16px 16px 8px;
+}
+.record-header .streak {
+  font-size: 12px;
+  color: var(--accent);
+  background: rgba(74, 144, 217, 0.08);
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 12px;
+  margin-bottom: 4px;
+}
+.record-header .today-status {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.amount-area {
+  text-align: center;
+  padding: 8px 16px 12px;
+}
+.amount-display-wrapper {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+}
+#amount-display {
+  font-size: 48px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -1px;
+  line-height: 1.1;
+}
+
+.type-toggle {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin-top: 10px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 3px;
+  display: inline-flex;
+}
+.type-toggle button {
+  padding: 6px 28px;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.25s;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.type-toggle button.active {
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+.type-toggle button.active.expense-active {
+  color: var(--expense);
+}
+.type-toggle button.active.income-active {
+  color: var(--income);
+}
+
+/* Scrollable middle area */
+.record-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px;
+  min-height: 0;
+}
+
+.section-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 12px 0 6px;
+}
+
+/* Recent categories */
+.recent-categories {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.category-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: 44px;
+}
+.category-pill.active {
+  border-color: var(--accent);
+  background: rgba(74, 144, 217, 0.06);
+  color: var(--accent);
+}
+.category-pill .cat-icon {
+  font-size: 16px;
+}
+.category-pill-more {
+  color: var(--text-secondary);
+  border-style: dashed;
+}
+
+/* Account selector */
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card);
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-top: 8px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.account-row .label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.account-row .value {
+  font-size: 14px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.account-row .value::after {
+  content: '›';
+  color: var(--text-secondary);
+  font-size: 18px;
+}
+
+/* Quick note tags */
+.quick-notes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.quick-tag {
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: 32px;
+}
+.quick-tag.active {
+  background: rgba(74, 144, 217, 0.08);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Note input */
+.note-input-wrapper {
+  margin-top: 8px;
+  margin-bottom: 12px;
+}
+#note-input {
+  width: 100%;
+  border: none;
+  background: var(--card);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--text-primary);
+  outline: none;
+  transition: box-shadow 0.2s;
+}
+#note-input::placeholder {
+  color: #CCCCCC;
+}
+#note-input:focus {
+  box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.2);
+}
+
+/* Keypad */
+.keypad {
+  background: var(--bg);
+  padding: 6px 8px calc(var(--nav-height) + var(--safe-bottom) + 8px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 6px;
+  flex-shrink: 0;
+}
+.key {
+  min-height: 48px;
+  border: none;
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.key:active {
+  background: #E8E8E8;
+}
+.key-backspace {
+  font-size: 20px;
+  color: var(--text-secondary);
+}
+.key-date {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.key-confirm {
+  background: var(--accent) !important;
+  color: #fff !important;
+  font-size: 16px;
+  font-weight: 600;
+  grid-row: span 2;
+}
+.key-confirm:active {
+  background: #3A7BC8 !important;
+}
+
+/* ============================================================
+   BILLS VIEW
+   ============================================================ */
+.bills-header {
+  background: var(--card);
+  padding: 16px;
+  padding-top: calc(env(safe-area-inset-top, 16px) + 8px);
+}
+.month-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.month-selector button {
+  background: none;
+  border: none;
+  font-size: 20px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.month-selector .month-text {
+  font-size: 16px;
+  font-weight: 600;
+  min-width: 120px;
+  text-align: center;
+}
+
+.bills-summary {
+  display: flex;
+  justify-content: space-between;
+  text-align: center;
+}
+.bills-summary .summary-item {
+  flex: 1;
+}
+.bills-summary .summary-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+.bills-summary .summary-value {
+  font-size: 16px;
+  font-weight: 600;
+}
+.bills-summary .summary-value.expense { color: var(--expense); }
+.bills-summary .summary-value.income { color: var(--income); }
+
+/* Budget progress */
+.budget-progress {
+  margin-top: 12px;
+  display: none;
+}
+.budget-progress.show { display: block; }
+.budget-bar-wrapper {
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+#budget-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+#budget-progress-bar.over-budget {
+  background: var(--expense);
+}
+#budget-progress-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+/* Filter bar */
+.filter-bar {
+  padding: 10px 16px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.filter-pill {
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: 32px;
+}
+.filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.filter-type-bar {
+  padding: 0 16px 8px;
+  display: flex;
+  gap: 8px;
+}
+
+/* Bills list */
+.bills-list {
+  padding: 0 16px 16px;
+}
+.bill-date-group {
+  margin-bottom: 12px;
+}
+.bill-date-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.bill-date-header .date-text { font-weight: 500; }
+.bill-date-header .date-subtotal { font-size: 12px; }
+
+.bill-item-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  margin-bottom: 6px;
+}
+.bill-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--card);
+  border-radius: 12px;
+  position: relative;
+  z-index: 1;
+  transition: transform 0.25s ease;
+  cursor: grab;
+}
+.bill-item.swiped {
+  transform: translateX(-130px);
+}
+.bill-item .cat-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+.bill-item .bill-info {
+  flex: 1;
+  min-width: 0;
+}
+.bill-item .bill-cat-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.bill-item .bill-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bill-item .bill-amount {
+  font-size: 16px;
+  font-weight: 600;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.bill-item .bill-amount.expense { color: var(--expense); }
+.bill-item .bill-amount.income { color: var(--income); }
+
+/* Swipe actions */
+.swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  z-index: 0;
+}
+.swipe-actions button {
+  width: 65px;
+  border: none;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.swipe-actions .btn-edit {
+  background: var(--accent);
+}
+.swipe-actions .btn-delete {
+  background: var(--expense);
+  border-radius: 0 12px 12px 0;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-secondary);
+}
+.empty-state .empty-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
+.empty-state .empty-text {
+  font-size: 14px;
+}
+
+/* ============================================================
+   STATS VIEW
+   ============================================================ */
+.stats-header {
+  background: var(--card);
+  padding: 16px;
+  padding-top: calc(env(safe-area-inset-top, 16px) + 8px);
+}
+
+.stats-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.stat-card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 14px;
+}
+.stat-card .stat-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.stat-card .stat-value {
+  font-size: 20px;
+  font-weight: 700;
+}
+.stat-card .stat-value.big {
+  font-size: 24px;
+  color: var(--expense);
+}
+.stat-card .stat-sub {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.stat-card .stat-sub.up { color: var(--expense); }
+.stat-card .stat-sub.down { color: var(--income); }
+
+/* Charts */
+.chart-section {
+  padding: 0 16px 16px;
+}
+.chart-card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.chart-card h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.chart-card canvas {
+  width: 100% !important;
+  height: auto !important;
+}
+
+/* Stats legend */
+#stats-legend {
+  margin-top: 12px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+.legend-name {
+  flex: 1;
+}
+.legend-amount {
+  font-weight: 600;
+  margin-right: 8px;
+}
+.legend-pct {
+  color: var(--text-secondary);
+  font-size: 12px;
+  width: 40px;
+  text-align: right;
+}
+
+/* Ranking */
+.ranking-list {
+  padding: 0 16px 16px;
+}
+.ranking-card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 16px;
+}
+.ranking-card h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.ranking-item {
+  margin-bottom: 10px;
+}
+.ranking-item .ranking-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.ranking-item .ranking-bar {
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ranking-item .ranking-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+/* ============================================================
+   SETTINGS VIEW
+   ============================================================ */
+#view-settings {
+  padding-top: calc(env(safe-area-inset-top, 16px) + 8px);
+}
+.settings-title {
+  font-size: 22px;
+  font-weight: 700;
+  padding: 8px 16px 16px;
+}
+.settings-section {
+  margin: 0 16px 16px;
+  background: var(--card);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.settings-section-title {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 10px 16px 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  min-height: 48px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border-bottom: 1px solid var(--border);
+}
+.setting-row:last-child {
+  border-bottom: none;
+}
+.setting-row:active {
+  background: #F8F8F8;
+}
+.setting-row .setting-label {
+  font-size: 15px;
+}
+.setting-row .setting-label.danger {
+  color: var(--expense);
+}
+.setting-row .setting-value {
+  font-size: 14px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.setting-row .setting-value::after {
+  content: '›';
+  font-size: 18px;
+  color: #CCCCCC;
+}
+.setting-row .setting-value.no-arrow::after {
+  content: '';
+}
+
+/* Toggle switch */
+.toggle-switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  background: #E0E0E0;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+.toggle-switch.on {
+  background: var(--accent);
+}
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  transition: transform 0.3s;
+}
+.toggle-switch.on::after {
+  transform: translateX(20px);
+}
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 200;
+  display: none;
+  justify-content: center;
+  align-items: flex-end;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.modal-overlay.show {
+  display: flex;
+  opacity: 1;
+}
+
+.modal-content {
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  background: var(--card);
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+  transform: translateY(100%);
+  transition: transform 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+.modal-overlay.show .modal-content {
+  transform: translateY(0);
+}
+
+.modal-handle {
+  width: 36px;
+  height: 4px;
+  background: #D0D0D0;
+  border-radius: 2px;
+  margin: 10px auto 6px;
+  flex-shrink: 0;
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.modal-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Category grid in modal */
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.category-grid-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 4px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+  min-height: 44px;
+}
+.category-grid-item:active,
+.category-grid-item.active {
+  background: rgba(74, 144, 217, 0.08);
+}
+.category-grid-item .cg-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+.category-grid-item .cg-name {
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+/* Account list in modal */
+.account-list-item {
+  display: flex;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  min-height: 48px;
+}
+.account-list-item:last-child { border-bottom: none; }
+.account-list-item .al-icon {
+  font-size: 20px;
+  margin-right: 12px;
+}
+.account-list-item .al-name {
+  flex: 1;
+  font-size: 15px;
+}
+.account-list-item .al-check {
+  color: var(--accent);
+  font-size: 18px;
+  opacity: 0;
+}
+.account-list-item.selected .al-check {
+  opacity: 1;
+}
+
+/* Date picker in modal */
+.date-picker-body {
+  padding: 16px;
+}
+.date-picker-body input[type="date"] {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 16px;
+  color: var(--text-primary);
+  background: var(--bg);
+  outline: none;
+}
+.date-picker-body .dp-confirm {
+  margin-top: 16px;
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 48px;
+}
+
+/* Edit modal */
+.edit-modal-amount {
+  text-align: center;
+  padding: 16px 0;
+}
+.edit-modal-amount input {
+  font-size: 36px;
+  font-weight: 700;
+  text-align: center;
+  border: none;
+  border-bottom: 2px solid var(--border);
+  background: transparent;
+  outline: none;
+  width: 200px;
+  padding: 8px;
+  color: var(--text-primary);
+}
+.edit-modal-amount input:focus {
+  border-bottom-color: var(--accent);
+}
+.edit-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  min-height: 48px;
+}
+.edit-form-row .efr-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.edit-form-row .efr-value {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+.edit-form-row input[type="text"],
+.edit-form-row input[type="date"] {
+  border: none;
+  background: transparent;
+  text-align: right;
+  font-size: 14px;
+  outline: none;
+  color: var(--text-primary);
+}
+.edit-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+.edit-actions button {
+  flex: 1;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 48px;
+  border: none;
+}
+.edit-actions .btn-cancel {
+  background: var(--bg);
+  color: var(--text-primary);
+}
+.edit-actions .btn-save {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Manage categories modal */
+.manage-cat-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  min-height: 48px;
+}
+.manage-cat-item .mc-icon {
+  font-size: 20px;
+  margin-right: 10px;
+}
+.manage-cat-item .mc-name {
+  flex: 1;
+  font-size: 14px;
+}
+.manage-cat-item .mc-actions {
+  display: flex;
+  gap: 8px;
+}
+.manage-cat-item .mc-actions button {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  min-width: 36px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+.manage-cat-item .mc-actions button.delete-btn {
+  color: var(--expense);
+}
+.add-cat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 48px;
+}
+
+/* Budget modal */
+.budget-input-wrapper {
+  text-align: center;
+  padding: 24px 0;
+}
+.budget-input-wrapper input {
+  font-size: 36px;
+  font-weight: 700;
+  text-align: center;
+  border: none;
+  border-bottom: 2px solid var(--border);
+  background: transparent;
+  outline: none;
+  width: 200px;
+  padding: 8px;
+  color: var(--text-primary);
+}
+.budget-input-wrapper input:focus {
+  border-bottom-color: var(--accent);
+}
+.budget-modal-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+.budget-modal-actions button {
+  flex: 1;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 48px;
+  border: none;
+}
+
+/* Confirm dialog */
+.confirm-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 300;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.confirm-dialog.show {
+  display: flex;
+  opacity: 1;
+}
+.confirm-box {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 24px;
+  width: 280px;
+  text-align: center;
+}
+.confirm-box h4 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.confirm-box p {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+.confirm-box .confirm-btns {
+  display: flex;
+  gap: 10px;
+}
+.confirm-box .confirm-btns button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+}
+.confirm-box .btn-no {
+  background: var(--bg);
+  color: var(--text-primary);
+}
+.confirm-box .btn-yes {
+  background: var(--expense);
+  color: #fff;
+}
+
+/* Login form */
+.login-form { padding: 8px 0; }
+.login-server-row,
+.login-field { margin-bottom: 16px; }
+.login-form label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.login-form input[type="text"],
+.login-form input[type="password"] {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  background: var(--bg);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.login-form input:focus {
+  border-color: var(--accent);
+}
+.login-error {
+  color: var(--expense);
+  font-size: 13px;
+  min-height: 20px;
+  margin-bottom: 8px;
+}
+.login-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.login-btn:active { opacity: 0.8; }
+.login-btn:disabled { opacity: 0.5; }
+.login-switch {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.login-switch a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 20px);
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: rgba(26, 26, 26, 0.88);
+  color: #fff;
+  padding: 10px 24px;
+  border-radius: 24px;
+  font-size: 14px;
+  z-index: 400;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 320px;
+}
+#toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+@keyframes flyIn {
+  0% { opacity: 0; transform: scale(0.6) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.fly-in {
+  animation: flyIn 0.35s ease-out;
+}
+
+@keyframes slideUp {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(0); }
+}
+.slide-up {
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.fade-in {
+  animation: fadeIn 0.3s ease;
+}
+
+/* ============================================================
+   MISC
+   ============================================================ */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tabs for modal category type */
+.modal-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.modal-tab {
+  flex: 1;
+  text-align: center;
+  padding: 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+.modal-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ====================================================
+       VIEW: RECORD (记账页)
+       ==================================================== -->
+  <div id="view-record" class="view active">
+    <div class="record-header">
+      <div class="streak">已坚持记账 <span id="streak-count">0</span> 天</div>
+      <div class="today-status" id="today-status">今日未记账</div>
+    </div>
+
+    <div class="amount-area">
+      <div class="amount-display-wrapper">
+        <div id="amount-display">¥0</div>
+      </div>
+      <div style="display:flex;justify-content:center;margin-top:10px;">
+        <div class="type-toggle">
+          <button id="type-expense" class="active expense-active">支出</button>
+          <button id="type-income">收入</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="record-body">
+      <div class="section-label">常用分类</div>
+      <div class="recent-categories" id="recent-categories">
+        <!-- Filled by JS -->
+      </div>
+
+      <div class="account-row" id="account-selector">
+        <span class="label">账户</span>
+        <span class="value" id="current-account">现金</span>
+      </div>
+
+      <div class="section-label">快捷备注</div>
+      <div class="quick-notes" id="quick-notes">
+        <span class="quick-tag" data-note="早餐">早餐</span>
+        <span class="quick-tag" data-note="午餐">午餐</span>
+        <span class="quick-tag" data-note="晚餐">晚餐</span>
+        <span class="quick-tag" data-note="打车">打车</span>
+        <span class="quick-tag" data-note="咖啡">咖啡</span>
+      </div>
+
+      <div class="note-input-wrapper">
+        <input type="text" id="note-input" placeholder="添加备注..." maxlength="50">
+      </div>
+    </div>
+
+    <div class="keypad" id="keypad">
+      <button class="key" data-key="1">1</button>
+      <button class="key" data-key="2">2</button>
+      <button class="key" data-key="3">3</button>
+      <button class="key key-backspace" data-key="backspace">⌫</button>
+      <button class="key" data-key="4">4</button>
+      <button class="key" data-key="5">5</button>
+      <button class="key" data-key="6">6</button>
+      <button class="key key-date" data-key="date">日期</button>
+      <button class="key" data-key="7">7</button>
+      <button class="key" data-key="8">8</button>
+      <button class="key" data-key="9">9</button>
+      <button class="key key-confirm" data-key="confirm">确认</button>
+      <button class="key" data-key="0">0</button>
+      <button class="key" data-key=".">.</button>
+      <button class="key" data-key="" style="visibility:hidden"></button>
+      <!-- confirm spans row 3-4, col 4 via grid-row:span 2 above -->
+    </div>
+  </div>
+
+  <!-- ====================================================
+       VIEW: BILLS (账单页)
+       ==================================================== -->
+  <div id="view-bills" class="view">
+    <div class="bills-header">
+      <div class="month-selector">
+        <button id="bills-month-prev">‹</button>
+        <span class="month-text" id="bills-month-display">2025年3月</span>
+        <button id="bills-month-next">›</button>
+      </div>
+      <div class="bills-summary">
+        <div class="summary-item">
+          <div class="summary-label">支出</div>
+          <div class="summary-value expense" id="bills-summary-expense">¥0</div>
+        </div>
+        <div class="summary-item">
+          <div class="summary-label">收入</div>
+          <div class="summary-value income" id="bills-summary-income">¥0</div>
+        </div>
+        <div class="summary-item">
+          <div class="summary-label">结余</div>
+          <div class="summary-value" id="bills-summary-balance">¥0</div>
+        </div>
+      </div>
+      <div class="budget-progress" id="budget-progress">
+        <div class="budget-bar-wrapper">
+          <div id="budget-progress-bar" style="width:0%"></div>
+        </div>
+        <div id="budget-progress-text">已用 ¥0 / ¥0</div>
+      </div>
+    </div>
+
+    <div class="filter-bar" id="bills-filter-category">
+      <span class="filter-pill active" data-cat="all">全部</span>
+      <span class="filter-pill" data-cat="餐饮">餐饮</span>
+      <span class="filter-pill" data-cat="交通">交通</span>
+      <span class="filter-pill" data-cat="购物">购物</span>
+      <span class="filter-pill" data-cat="娱乐">娱乐</span>
+      <span class="filter-pill" data-cat="居住">居住</span>
+      <span class="filter-pill" data-cat="医疗">医疗</span>
+      <span class="filter-pill" data-cat="教育">教育</span>
+    </div>
+    <div class="filter-type-bar" id="bills-filter-type">
+      <span class="filter-pill active" data-type="all">全部</span>
+      <span class="filter-pill" data-type="expense">支出</span>
+      <span class="filter-pill" data-type="income">收入</span>
+    </div>
+
+    <div class="bills-list" id="bills-list">
+      <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-text">暂无记录</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       VIEW: STATS (统计页)
+       ==================================================== -->
+  <div id="view-stats" class="view">
+    <div class="stats-header">
+      <div class="month-selector">
+        <button id="stats-month-prev">‹</button>
+        <span class="month-text" id="stats-month-display">2025年3月</span>
+        <button id="stats-month-next">›</button>
+      </div>
+    </div>
+
+    <div class="stats-summary">
+      <div class="stat-card">
+        <div class="stat-label">本月支出</div>
+        <div class="stat-value big" id="stats-total-expense">¥0</div>
+        <div class="stat-sub" id="stats-vs-last-month">对比上月 --</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">日均支出</div>
+        <div class="stat-value" id="stats-daily-avg">¥0</div>
+      </div>
+      <div class="stat-card" style="grid-column: span 2;">
+        <div class="stat-label">最大单笔</div>
+        <div class="stat-value" id="stats-max-single">¥0</div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <div class="chart-card">
+        <h3>支出分类</h3>
+        <canvas id="chart-pie" width="300" height="300"></canvas>
+        <div id="stats-legend"></div>
+      </div>
+      <div class="chart-card">
+        <h3>每日趋势</h3>
+        <canvas id="chart-line" width="300" height="180"></canvas>
+      </div>
+    </div>
+
+    <div class="ranking-list">
+      <div class="ranking-card">
+        <h3>分类排行</h3>
+        <div id="stats-ranking"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       VIEW: SETTINGS (设置页)
+       ==================================================== -->
+  <div id="view-settings" class="view">
+    <div class="settings-title">设置</div>
+
+    <!-- 账号同步 -->
+    <div class="settings-section-title">账号同步</div>
+    <div class="settings-section">
+      <div id="account-logged-out">
+        <div class="setting-row" id="setting-login">
+          <span class="setting-label">登录 / 注册</span>
+          <span class="setting-value"></span>
+        </div>
+        <div class="setting-row" id="setting-server">
+          <span class="setting-label">服务器地址</span>
+          <span class="setting-value no-arrow" id="setting-server-value">未设置</span>
+        </div>
+      </div>
+      <div id="account-logged-in" style="display:none;">
+        <div class="setting-row">
+          <span class="setting-label">已登录</span>
+          <span class="setting-value no-arrow" id="setting-username" style="color:var(--accent);font-weight:600;"></span>
+        </div>
+        <div class="setting-row" id="setting-sync">
+          <span class="setting-label">同步数据</span>
+          <span class="setting-value" id="setting-sync-status">点击同步</span>
+        </div>
+        <div class="setting-row" id="setting-logout">
+          <span class="setting-label danger">退出登录</span>
+          <span class="setting-value"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section-title">分类管理</div>
+    <div class="settings-section">
+      <div class="setting-row" id="setting-expense-categories">
+        <span class="setting-label">支出分类</span>
+        <span class="setting-value"></span>
+      </div>
+      <div class="setting-row" id="setting-income-categories">
+        <span class="setting-label">收入分类</span>
+        <span class="setting-value"></span>
+      </div>
+    </div>
+
+    <div class="settings-section-title">账户管理</div>
+    <div class="settings-section">
+      <div class="setting-row" id="setting-manage-accounts">
+        <span class="setting-label">管理账户</span>
+        <span class="setting-value"></span>
+      </div>
+    </div>
+
+    <div class="settings-section-title">预算</div>
+    <div class="settings-section">
+      <div class="setting-row" id="setting-budget">
+        <span class="setting-label">月预算</span>
+        <span class="setting-value" id="setting-budget-value">未设置</span>
+      </div>
+    </div>
+
+    <div class="settings-section-title">提醒</div>
+    <div class="settings-section">
+      <div class="setting-row">
+        <span class="setting-label">每日提醒</span>
+        <div class="toggle-switch" id="setting-reminder-toggle"></div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">提醒时间</span>
+        <span class="setting-value no-arrow" id="setting-reminder-time">21:00</span>
+      </div>
+    </div>
+
+    <div class="settings-section-title">货币</div>
+    <div class="settings-section">
+      <div class="setting-row">
+        <span class="setting-label">货币符号</span>
+        <span class="setting-value no-arrow" id="setting-currency-value">¥</span>
+      </div>
+    </div>
+
+    <div class="settings-section-title">数据</div>
+    <div class="settings-section">
+      <div class="setting-row" id="setting-export">
+        <span class="setting-label">导出数据</span>
+        <span class="setting-value"></span>
+      </div>
+      <div class="setting-row" id="setting-clear-data">
+        <span class="setting-label danger">清除所有数据</span>
+        <span class="setting-value"></span>
+      </div>
+    </div>
+
+    <div style="height:32px;"></div>
+  </div>
+
+  <!-- ====================================================
+       BOTTOM NAVIGATION
+       ==================================================== -->
+  <nav class="bottom-nav">
+    <button class="nav-tab" id="nav-bills">
+      <span class="nav-icon">📋</span>
+      <span>账单</span>
+    </button>
+    <button class="nav-tab" id="nav-stats">
+      <span class="nav-icon">📊</span>
+      <span>统计</span>
+    </button>
+    <div class="fab-wrapper">
+      <button class="fab" id="fab-record">+</button>
+    </div>
+    <button class="nav-tab" id="nav-settings">
+      <span class="nav-icon">⚙️</span>
+      <span>设置</span>
+    </button>
+    <!-- Placeholder for spacing -->
+    <div style="flex:1;"></div>
+  </nav>
+
+  <!-- ====================================================
+       MODALS
+       ==================================================== -->
+
+  <!-- Category picker modal -->
+  <div class="modal-overlay" id="modal-categories">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>选择分类</h3>
+        <button class="modal-close" data-close="modal-categories">&times;</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-modal-tab="expense">支出</button>
+        <button class="modal-tab" data-modal-tab="income">收入</button>
+      </div>
+      <div class="modal-body">
+        <div class="category-grid" id="modal-category-grid">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account picker modal -->
+  <div class="modal-overlay" id="modal-accounts">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>选择账户</h3>
+        <button class="modal-close" data-close="modal-accounts">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-account-list">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Date picker modal -->
+  <div class="modal-overlay" id="modal-date">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>选择日期</h3>
+        <button class="modal-close" data-close="modal-date">&times;</button>
+      </div>
+      <div class="modal-body date-picker-body">
+        <input type="date" id="date-picker-input">
+        <button class="dp-confirm" id="date-picker-confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit transaction modal -->
+  <div class="modal-overlay" id="modal-edit">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>编辑记录</h3>
+        <button class="modal-close" data-close="modal-edit">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="edit-modal-amount">
+          <input type="number" id="edit-amount" placeholder="0" step="0.01">
+        </div>
+        <div class="edit-form-row">
+          <span class="efr-label">类型</span>
+          <span class="efr-value" id="edit-type">支出</span>
+        </div>
+        <div class="edit-form-row">
+          <span class="efr-label">分类</span>
+          <span class="efr-value" id="edit-category">餐饮</span>
+        </div>
+        <div class="edit-form-row">
+          <span class="efr-label">账户</span>
+          <span class="efr-value" id="edit-account">现金</span>
+        </div>
+        <div class="edit-form-row">
+          <span class="efr-label">日期</span>
+          <input type="date" id="edit-date">
+        </div>
+        <div class="edit-form-row">
+          <span class="efr-label">备注</span>
+          <input type="text" id="edit-note" placeholder="无">
+        </div>
+        <div class="edit-actions">
+          <button class="btn-cancel" id="edit-cancel">取消</button>
+          <button class="btn-save" id="edit-save">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category management modal -->
+  <div class="modal-overlay" id="modal-manage-categories">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>管理分类</h3>
+        <button class="modal-close" data-close="modal-manage-categories">&times;</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-manage-tab="expense">支出</button>
+        <button class="modal-tab" data-manage-tab="income">收入</button>
+      </div>
+      <div class="modal-body" id="manage-category-list">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Account management modal -->
+  <div class="modal-overlay" id="modal-manage-accounts">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>管理账户</h3>
+        <button class="modal-close" data-close="modal-manage-accounts">&times;</button>
+      </div>
+      <div class="modal-body" id="manage-account-list">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Budget setting modal -->
+  <div class="modal-overlay" id="modal-budget">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>设置月预算</h3>
+        <button class="modal-close" data-close="modal-budget">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="budget-input-wrapper">
+          <input type="number" id="budget-amount-input" placeholder="0" step="100">
+        </div>
+        <div class="budget-modal-actions">
+          <button class="btn-cancel" id="budget-cancel" style="background:var(--bg);color:var(--text-primary);">取消</button>
+          <button class="btn-save" id="budget-save" style="background:var(--accent);color:#fff;">确定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm dialog -->
+  <div class="confirm-dialog" id="modal-confirm">
+    <div class="confirm-box">
+      <h4 id="confirm-title">确认</h4>
+      <p id="confirm-message">确定要执行此操作吗？</p>
+      <div class="confirm-btns">
+        <button class="btn-no" id="confirm-no">取消</button>
+        <button class="btn-yes" id="confirm-yes">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login/Register modal -->
+  <div class="modal-overlay" id="modal-login">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="login-modal-title">登录</h3>
+        <button class="modal-close" data-close="modal-login">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="login-form">
+          <div class="login-server-row">
+            <label>服务器地址</label>
+            <input type="text" id="login-server" placeholder="http://192.168.1.x:3210">
+          </div>
+          <div class="login-field">
+            <label>用户名</label>
+            <input type="text" id="login-username" placeholder="输入用户名" autocomplete="username">
+          </div>
+          <div class="login-field">
+            <label>密码</label>
+            <input type="password" id="login-password" placeholder="输入密码" autocomplete="current-password">
+          </div>
+          <div class="login-error" id="login-error"></div>
+          <button class="login-btn" id="login-submit">登录</button>
+          <div class="login-switch">
+            <span id="login-switch-text">没有账号？</span>
+            <a href="#" id="login-switch-link">注册</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+</div>
+
+<script src="app.js"></script>
+<script src="ai-app.js"></script>
+<script src="ai.js"></script>
+</body>
+</html>
